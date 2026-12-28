@@ -16,7 +16,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Build release bundle and APK
         run: ./gradlew :app:assembleRelease :app:bundleRelease
       # Signing: add a keystore via repository secrets and a signingConfig before publishing to a store.
