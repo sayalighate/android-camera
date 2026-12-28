@@ -17,6 +17,7 @@ import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ExperimentalImageCaptureOutputFormat
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -58,7 +59,7 @@ import kotlin.math.max
  * Owns the CameraX session. Call from the main thread only.
  * Manual controls go through Camera2 interop so they apply to preview and still capture without rebinding.
  */
-@OptIn(ExperimentalCamera2Interop::class)
+@OptIn(ExperimentalCamera2Interop::class, ExperimentalImageCaptureOutputFormat::class)
 class CameraController(
     context: Context,
     private val onEvent: (CameraEvent) -> Unit,
