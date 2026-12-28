@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "mobile-app-template"
+rootProject.name = "android-camera"
 include(":app")

@@ -1,1 +1,1 @@
-# Add project-specific ProGuard rules here.
+# CameraX and Compose ship their own consumer rules. Add app-specific rules here.

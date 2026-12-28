@@ -1,10 +1,27 @@
 # Overrides on top of detekt defaults (buildUponDefaultConfig = true).
-# Compose-friendly settings: composables are PascalCase and previews look unused.
+# Compose-friendly settings: composables are PascalCase, long, and full of layout constants.
 naming:
   FunctionNaming:
     ignoreAnnotated: ['Composable']
 style:
   MagicNumber:
     ignoreAnnotated: ['Preview']
+    # Lookup tables and colour/size constants read better inline than as named constants.
+    ignorePropertyDeclaration: true
+    ignoreExtensionFunctions: true
+    ignoreEnums: true
   UnusedPrivateMember:
     ignoreAnnotated: ['Preview']
+  ReturnCount:
+    max: 3
+    excludeGuardClauses: true
+complexity:
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+  CyclomaticComplexMethod:
+    ignoreAnnotated: ['Composable']
+  LongParameterList:
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    # CameraViewModel is the single intent surface for the UI; one small function per user action.
+    thresholdInClasses: 35
