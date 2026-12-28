@@ -68,7 +68,14 @@ object ProMath {
         min: Float,
         max: Float,
     ): List<Float> {
-        val wide = if (min < 1f - ZOOM_EPSILON) listOf((min * ZOOM_ROUNDING).roundToInt() / ZOOM_ROUNDING) else emptyList()
+        val wide =
+            if (min <
+                1f - ZOOM_EPSILON
+            ) {
+                listOf((min * ZOOM_ROUNDING).roundToInt() / ZOOM_ROUNDING)
+            } else {
+                emptyList()
+            }
         return wide + ZOOM_STOPS.filter { it <= max + ZOOM_EPSILON }
     }
 

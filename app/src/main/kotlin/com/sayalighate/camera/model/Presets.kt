@@ -46,7 +46,11 @@ object Presets {
         return when (id) {
             PresetId.AUTO -> base
             PresetId.PORTRAIT ->
-                base.copy(extension = Extension.PORTRAIT, evIndex = caps.evIndexFor(EV_BRIGHTER), zoomRatio = PORTRAIT_ZOOM)
+                base.copy(
+                    extension = Extension.PORTRAIT,
+                    evIndex = caps.evIndexFor(EV_BRIGHTER),
+                    zoomRatio = PORTRAIT_ZOOM,
+                )
             PresetId.LANDSCAPE -> base.copy(extension = Extension.HDR, evIndex = caps.evIndexFor(EV_DARKER))
             PresetId.NIGHT ->
                 if (manual) {
