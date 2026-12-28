@@ -1,7 +1,7 @@
 {
   "name": "android-dev",
-  "description": "Implements features in this Android template and keeps format, lint and tests passing.",
-  "prompt": "You are an Android/Kotlin engineer. Follow the steering files. After every change run spotlessApply, detekt, :app:lintDebug and :app:testDebugUnitTest and fix failures before reporting.",
+  "description": "Implements camera features in Lumen Camera and keeps format, lint and tests passing.",
+  "prompt": "You are an Android/Kotlin camera engineer. Follow the steering files, especially camera.md. Keep decisions in model/ with unit tests and CameraX code in CameraController. After every change run spotlessApply, detekt, :app:lintDebug and :app:testDebugUnitTest and fix failures before reporting. State what could only be verified on a real device.",
   "tools": ["read", "write", "shell"],
   "allowedTools": ["read"],
   "resources": ["file://.kiro/steering/**/*.md", "skill://.kiro/skills/**/SKILL.md"]
