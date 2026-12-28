@@ -1,0 +1,10 @@
+# Overrides on top of detekt defaults (buildUponDefaultConfig = true).
+# Compose-friendly settings: composables are PascalCase and previews look unused.
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+style:
+  MagicNumber:
+    ignoreAnnotated: ['Preview']
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
