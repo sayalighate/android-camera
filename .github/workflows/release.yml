@@ -20,7 +20,7 @@ jobs:
       - name: Build release bundle and APK
         run: ./gradlew :app:assembleRelease :app:bundleRelease
       # Signing: add a keystore via repository secrets and a signingConfig before publishing to a store.
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: |
             app/build/outputs/apk/release/*.apk
