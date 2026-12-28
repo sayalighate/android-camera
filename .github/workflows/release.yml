@@ -3,6 +3,11 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)build, e.g. v1.0.0
+        required: true
 
 permissions:
   contents: write
@@ -10,8 +15,12 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -26,18 +35,39 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "LUMEN_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "SIGNED=true" >> "$GITHUB_ENV"
           else
-            echo "::warning::No signing secrets set. Release artifacts will be unsigned."
+            echo "::warning::No signing secrets set. Attaching a debug-signed APK for testing."
+            echo "SIGNED=false" >> "$GITHUB_ENV"
           fi
-      - name: Build release bundle and APK
+      - name: Build APKs and bundle
         env:
           LUMEN_KEYSTORE_PASSWORD: ${{ secrets.LUMEN_KEYSTORE_PASSWORD }}
           LUMEN_KEY_ALIAS: ${{ secrets.LUMEN_KEY_ALIAS }}
           LUMEN_KEY_PASSWORD: ${{ secrets.LUMEN_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease :app:bundleRelease
+        run: ./gradlew :app:assembleRelease :app:bundleRelease :app:assembleDebug
+      - name: Collect release files
+        run: |
+          mkdir -p dist
+          name="lumen-camera-$TAG"
+          if [ "$SIGNED" = "true" ]; then
+            cp app/build/outputs/apk/release/app-release.apk "dist/$name.apk"
+            cp app/build/outputs/bundle/release/app-release.aab "dist/$name.aab"
+            note="Install \`$name.apk\` on your phone. The \`.aab\` is for Google Play."
+          else
+            cp app/build/outputs/apk/debug/app-debug.apk "dist/$name-debug.apk"
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/$name-release-unsigned.apk"
+            cp app/build/outputs/bundle/release/app-release.aab "dist/$name-unsigned.aab"
+            note="Install \`$name-debug.apk\` on your phone (allow installing from unknown sources). The unsigned files need signing before store upload."
+          fi
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          { echo "## Download"; echo; echo "$note"; echo; echo "| File | Size |"; echo "|------|------|"
+            for f in dist/*; do echo "| $(basename "$f") | $(du -h "$f" | cut -f1) |"; done; } > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
       - uses: softprops/action-gh-release@v3
         with:
-          files: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
+          tag_name: ${{ env.TAG }}
+          name: Lumen Camera ${{ env.TAG }}
+          body_path: notes.md
           generate_release_notes: true
+          files: dist/*
