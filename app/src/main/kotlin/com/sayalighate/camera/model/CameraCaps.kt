@@ -2,6 +2,16 @@ package com.sayalighate.camera.model
 
 import kotlin.math.roundToInt
 
+/** Which high-quality image processing modes the camera offers for still capture. */
+data class HqSupport(
+    val noiseReduction: Boolean = false,
+    val edge: Boolean = false,
+    val hotPixel: Boolean = false,
+    val aberration: Boolean = false,
+    val tonemap: Boolean = false,
+    val shading: Boolean = false,
+)
+
 /** What the bound camera can do. Defaults describe a camera that supports nothing special. */
 data class CameraCaps(
     val zoomMin: Float = 1f,
@@ -16,9 +26,13 @@ data class CameraCaps(
     val minFocusDiopters: Float = 0f,
     val manualSensor: Boolean = false,
     val hasFlash: Boolean = false,
+    val aeLock: Boolean = false,
+    val awbLock: Boolean = false,
     val whiteBalances: List<WhiteBalance> = listOf(WhiteBalance.AUTO),
+    val colorModes: List<ColorMode> = listOf(ColorMode.STANDARD),
     val extensions: Set<Extension> = emptySet(),
-    val ultraHdr: Boolean = false,
+    val outputFormats: Set<PhotoFormat> = setOf(PhotoFormat.JPEG),
+    val hq: HqSupport = HqSupport(),
 ) {
     val canManualFocus: Boolean get() = minFocusDiopters > 0f
 

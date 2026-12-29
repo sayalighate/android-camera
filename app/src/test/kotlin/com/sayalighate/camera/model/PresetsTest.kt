@@ -97,4 +97,20 @@ class PresetsTest {
         assertTrue(PresetId.PORTRAIT in Presets.forMode(CaptureMode.PHOTO))
         assertTrue(PresetId.ASTRO in Presets.forMode(CaptureMode.PRO))
     }
+
+    @Test
+    fun autoPresetRestoresAutoEnhanceAndClearsLocks() {
+        val withAuto = caps.copy(extensions = setOf(Extension.AUTO, Extension.HDR))
+        val dirty =
+            photo().copy(
+                extension = Extension.NONE,
+                colorMode = ColorMode.MONO,
+                aeLock = true,
+                focusLock = true,
+            )
+        val s = Presets.apply(PresetId.AUTO, dirty, withAuto.copy(colorModes = ColorMode.entries, aeLock = true))
+        assertEquals(Extension.AUTO, s.extension)
+        assertEquals(ColorMode.STANDARD, s.colorMode)
+        assertFalse(s.anyLock)
+    }
 }

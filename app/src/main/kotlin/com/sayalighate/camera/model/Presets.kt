@@ -35,9 +35,13 @@ object Presets {
     ): CameraSettings {
         val base =
             current.copy(
-                extension = Extension.NONE,
+                extension = Extension.AUTO,
                 evIndex = 0,
                 whiteBalance = WhiteBalance.AUTO,
+                colorMode = ColorMode.STANDARD,
+                aeLock = false,
+                awbLock = false,
+                focusLock = false,
                 manualExposure = false,
                 manualFocus = false,
                 zoomRatio = 1f,

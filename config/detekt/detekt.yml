@@ -24,4 +24,6 @@ complexity:
     ignoreAnnotated: ['Composable']
   TooManyFunctions:
     # CameraViewModel is the single intent surface for the UI; one small function per user action.
-    thresholdInClasses: 35
+    thresholdInClasses: 50
+    # Labels.kt is one small mapping function per enum; Compose files hold one function per control.
+    thresholdInFiles: 20
