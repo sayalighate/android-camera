@@ -8,17 +8,33 @@ CameraX and Camera2 interop. Created from [template-mobile-app](https://github.c
 | Area | What you get |
 |------|--------------|
 | Modes | Photo, Video, Pro |
+| Image quality | Quality-first capture, the phone's own HDR/Night/Auto processing on by default, high-quality noise reduction and sharpening on stills, optional full-sensor resolution |
+| Formats | JPEG, Ultra HDR (Android 14+), RAW (DNG), RAW + JPEG. Only formats the camera supports are offered |
 | Pro controls | Manual ISO, shutter speed (to the device limit), exposure compensation, white balance, manual focus |
+| Locks | Exposure, white balance and focus lock. Long-press the preview to lock exposure and focus, tap to release |
+| Color | Standard, Punch, Black & white, Sepia, Negative. Only looks the camera supports are offered |
 | Presets | Photo: Auto, Portrait, Landscape, Night, Food, Sunset. Pro: Auto, Sport, Night, Astro, Landscape |
-| Device features | Vendor HDR, Night and Portrait (bokeh) extensions, Ultra HDR JPEG (Android 14+), torch, 4K video where supported |
-| Handling | Pinch zoom, zoom chips (ultra-wide when available), tap to focus, timer, grid (thirds or golden), level indicator, volume-key shutter, pause/resume video |
-| Output | Saved to `Pictures/Lumen` and `Movies/Lumen` through MediaStore, rotated to match how you hold the phone |
+| Capture methods | Shutter button, hold for burst, timer (3s/10s), volume keys as shutter or zoom, shutter sound |
+| Save | Choose DCIM or Pictures and a folder name. Videos follow the same folder |
+| Handling | Pinch zoom, zoom chips (ultra-wide when available), tap to focus, grid (thirds or golden), level indicator, pause/resume video |
 
 Controls the device does not support are hidden or disabled. The app reads what the camera reports (`CameraCaps`) and
 clamps every setting before it reaches the hardware.
 
-Not included yet: RAW/DNG capture (needs CameraX 1.5), histogram, focus peaking, HDR+ burst stacking.
+### How image quality works
 
+Google Camera's quality comes from HDR+: a burst of deliberately underexposed raw frames that are aligned and merged
+([Google Research](https://research.google/blog/hdr-with-bracketing-on-pixel-phones/)). That pipeline is closed and runs on
+the phone's own hardware, so a third-party app cannot copy it. Lumen gets as close as the platform allows:
+
+- It asks the phone's own multi-frame engine (CameraX Extensions: Auto, HDR, Night, Portrait) to process photos.
+- It uses quality-first capture instead of the speed-first default, and requests high-quality noise reduction, edge,
+  hot-pixel, lens-shading, aberration and tone-map modes on still captures only (the preview stays smooth).
+- It can save RAW (DNG) for editing in Lightroom or Snapseed.
+
+Results depend on the phone. Phones with no extensions still get the quality-first settings.
+
+Not included yet: its own multi-frame merge for phones without extensions, histogram, focus peaking.
 ## Architecture
 
 ```
