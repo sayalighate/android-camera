@@ -95,7 +95,7 @@ fun CameraScreen(vm: CameraViewModel) {
     }
 
     if (state.showSettings) {
-        SettingsScreen(state.prefs, state.caps, vm::updatePrefs) { vm.showSettings(false) }
+        SettingsScreen(state.prefs, state.caps, state.settings.lens, vm::updatePrefs) { vm.showSettings(false) }
     }
 }
 

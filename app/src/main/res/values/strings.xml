@@ -120,6 +120,9 @@
     <string name="settings_location">Location</string>
     <string name="settings_folder">Folder name</string>
     <string name="settings_folder_hint">Photos and videos are saved in this folder. Letters, numbers, space, dash and underscore only.</string>
+    <string name="section_info">Camera info</string>
+    <string name="info_copy">Copy to clipboard</string>
+    <string name="info_hint">Shows what this phone\'s camera offers to apps. Copy it when reporting a problem.</string>
     <string name="cd_back">Back</string>
     <string name="burst_count">Burst %1$d</string>
     <string name="cd_settings">Settings</string>

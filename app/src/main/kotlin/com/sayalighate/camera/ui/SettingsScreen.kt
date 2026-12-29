@@ -39,6 +39,7 @@ import com.sayalighate.camera.model.AppPrefs
 import com.sayalighate.camera.model.AspectSetting
 import com.sayalighate.camera.model.CameraCaps
 import com.sayalighate.camera.model.GridType
+import com.sayalighate.camera.model.Lens
 import com.sayalighate.camera.model.PhotoFormat
 import com.sayalighate.camera.model.SavePath
 import com.sayalighate.camera.model.SaveRoot
@@ -50,6 +51,7 @@ import com.sayalighate.camera.model.VolumeKeyAction
 fun SettingsScreen(
     prefs: AppPrefs,
     caps: CameraCaps,
+    lens: Lens,
     onChange: ((AppPrefs) -> AppPrefs) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -75,6 +77,7 @@ fun SettingsScreen(
                 CaptureSection(prefs, onChange)
                 SaveSection(prefs, onChange)
                 DisplaySection(prefs, onChange)
+                InfoSection(caps, lens)
             }
         }
     }
@@ -201,6 +204,23 @@ private fun DisplaySection(
         }
     }
 }
+
+@Composable
+private fun InfoSection(
+    caps: CameraCaps,
+    lens: Lens,
+) {
+    val clipboard = LocalClipboardManager.current
+    val report = remember(caps, lens) { CameraReport.text(caps, lens, deviceLine()) }
+    Section(stringResource(R.string.section_info)) {
+        Text(report, color = Color.White.copy(alpha = 0.75f), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+        ChipButton(stringResource(R.string.info_copy), false, { clipboard.setText(AnnotatedString(report)) })
+        Hint(stringResource(R.string.info_hint))
+    }
+}
+
+private fun deviceLine(): String =
+    "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
 
 @Composable
 private fun Section(

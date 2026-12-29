@@ -33,6 +33,9 @@ data class CameraCaps(
     val extensions: Set<Extension> = emptySet(),
     val outputFormats: Set<PhotoFormat> = setOf(PhotoFormat.JPEG),
     val hq: HqSupport = HqSupport(),
+    val hardwareLevel: String = "unknown",
+    val sensorWidth: Int = 0,
+    val sensorHeight: Int = 0,
 ) {
     val canManualFocus: Boolean get() = minFocusDiopters > 0f
 
