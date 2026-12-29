@@ -32,8 +32,7 @@ class MainActivity : ComponentActivity() {
         event: KeyEvent,
     ): Boolean {
         val isVolume = keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
-        if (isVolume && viewModel.state.value.prefs.volumeShutter) {
-            if (event.repeatCount == 0) viewModel.onShutter()
+        if (isVolume && viewModel.onVolumeKey(keyCode == KeyEvent.KEYCODE_VOLUME_UP, event.repeatCount)) {
             return true
         }
         return super.onKeyDown(keyCode, event)

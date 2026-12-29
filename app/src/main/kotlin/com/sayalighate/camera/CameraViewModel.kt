@@ -15,11 +15,15 @@ import com.sayalighate.camera.camera.PrefsStore
 import com.sayalighate.camera.model.AppPrefs
 import com.sayalighate.camera.model.CameraSettings
 import com.sayalighate.camera.model.CaptureMode
+import com.sayalighate.camera.model.ColorMode
+import com.sayalighate.camera.model.Extension
 import com.sayalighate.camera.model.Lens
 import com.sayalighate.camera.model.PresetId
 import com.sayalighate.camera.model.Presets
 import com.sayalighate.camera.model.TimerSetting
+import com.sayalighate.camera.model.VolumeKeyAction
 import com.sayalighate.camera.model.WhiteBalance
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,6 +33,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class CameraViewModel(
     app: Application,
@@ -37,6 +42,8 @@ class CameraViewModel(
     private val controller = CameraController(app, ::onCameraEvent)
     private val mutableState = MutableStateFlow(CameraUiState(prefs = store.load()))
     private var countdownJob: Job? = null
+    private var burstJob: Job? = null
+    private var pendingShot: CompletableDeferred<Unit>? = null
 
     val state: StateFlow<CameraUiState> = mutableState.asStateFlow()
 
@@ -68,6 +75,10 @@ class CameraViewModel(
 
     fun setWhiteBalance(wb: WhiteBalance) = edit { it.copy(whiteBalance = wb) }
 
+    fun setColorMode(mode: ColorMode) = edit { it.copy(colorMode = mode) }
+
+    fun setExtension(extension: Extension) = edit { it.copy(extension = extension) }
+
     fun setIso(iso: Int) = edit { it.copy(manualExposure = true, iso = iso) }
 
     fun setShutter(ns: Long) = edit { it.copy(manualExposure = true, shutterNs = ns) }
@@ -78,10 +89,44 @@ class CameraViewModel(
 
     fun setAutoFocus() = edit { it.copy(manualFocus = false) }
 
-    fun applyPreset(id: PresetId) {
-        mutableState.update { s ->
-            s.copy(settings = Presets.apply(id, s.settings, s.caps), preset = id)
+    fun toggleAeLock() = edit(keepPreset = true) { it.copy(aeLock = !it.aeLock) }
+
+    fun toggleAwbLock() = edit(keepPreset = true) { it.copy(awbLock = !it.awbLock) }
+
+    fun toggleFocusLock() {
+        val locked = mutableState.value.settings.focusLock
+        if (locked) controller.cancelFocus()
+        edit(keepPreset = true) { it.copy(focusLock = !locked) }
+    }
+
+    /** A tap releases any lock first, otherwise it focuses at the point. */
+    fun onViewfinderTap(
+        x: Float,
+        y: Float,
+    ) {
+        if (mutableState.value.settings.anyLock) {
+            unlockAll()
+        } else {
+            controller.focusAt(x, y, lock = false)
         }
+    }
+
+    /** A long press locks exposure and focus at the point, like the stock camera. */
+    fun onViewfinderLongPress(
+        x: Float,
+        y: Float,
+    ) {
+        controller.focusAt(x, y, lock = true)
+        edit(keepPreset = true) { it.copy(aeLock = true, focusLock = true) }
+    }
+
+    fun unlockAll() {
+        controller.cancelFocus()
+        edit(keepPreset = true) { it.copy(aeLock = false, awbLock = false, focusLock = false) }
+    }
+
+    fun applyPreset(id: PresetId) {
+        mutableState.update { s -> s.copy(settings = Presets.apply(id, s.settings, s.caps), preset = id) }
         pushLive()
     }
 
@@ -97,11 +142,6 @@ class CameraViewModel(
 
     fun dismissMessage() = mutableState.update { it.copy(message = null) }
 
-    fun focusAt(
-        x: Float,
-        y: Float,
-    ) = controller.focusAt(x, y)
-
     fun onShutter() {
         val s = mutableState.value
         when {
@@ -111,6 +151,47 @@ class CameraViewModel(
             else -> capture()
         }
     }
+
+    /** Holding the shutter takes photos back to back, waiting for each one to save. */
+    fun startBurst() {
+        val s = mutableState.value
+        if (!s.prefs.burstOnHold || s.settings.mode == CaptureMode.VIDEO || s.recording != RecordingState.IDLE) return
+        burstJob?.cancel()
+        burstJob =
+            viewModelScope.launch {
+                repeat(MAX_BURST) { index ->
+                    val done = CompletableDeferred<Unit>()
+                    pendingShot = done
+                    mutableState.update { it.copy(burstCount = index + 1) }
+                    capture()
+                    withTimeoutOrNull(SHOT_TIMEOUT_MS) { done.await() }
+                }
+            }
+    }
+
+    fun stopBurst() {
+        burstJob?.cancel()
+        burstJob = null
+        pendingShot = null
+        mutableState.update { it.copy(burstCount = 0) }
+    }
+
+    /** Returns true when the volume key was used, so the system does not change the volume. */
+    fun onVolumeKey(
+        up: Boolean,
+        repeatCount: Int,
+    ): Boolean =
+        when (mutableState.value.prefs.volumeKey) {
+            VolumeKeyAction.SHUTTER -> {
+                if (repeatCount == 0) onShutter()
+                true
+            }
+            VolumeKeyAction.ZOOM -> {
+                setZoom(mutableState.value.settings.zoomRatio * if (up) ZOOM_STEP else 1f / ZOOM_STEP)
+                true
+            }
+            VolumeKeyAction.OFF -> false
+        }
 
     fun togglePause() {
         when (mutableState.value.recording) {
@@ -132,11 +213,12 @@ class CameraViewModel(
     }
 
     private fun capture() {
-        if (mutableState.value.settings.mode == CaptureMode.VIDEO) {
-            controller.startRecording()
+        val s = mutableState.value
+        if (s.settings.mode == CaptureMode.VIDEO) {
+            controller.startRecording(s.prefs)
             mutableState.update { it.copy(recording = RecordingState.ACTIVE, recordedMs = 0) }
         } else {
-            controller.takePhoto()
+            controller.takePhoto(s.prefs)
             mutableState.update { it.copy(shots = it.shots + 1) }
         }
     }
@@ -184,33 +266,39 @@ class CameraViewModel(
 
     private fun onCameraEvent(event: CameraEvent) {
         when (event) {
-            is CameraEvent.PhotoSaved -> onMediaSaved(event.uri)
+            is CameraEvent.PhotoSaved -> {
+                pendingShot?.complete(Unit)
+                onMediaSaved(event.uri)
+            }
             is CameraEvent.VideoSaved -> {
                 mutableState.update { it.copy(recording = RecordingState.IDLE) }
                 onMediaSaved(event.uri)
             }
             is CameraEvent.RecordingProgress -> mutableState.update { it.copy(recordedMs = event.elapsedMs) }
-            is CameraEvent.Failed -> {
-                mutableState.update {
-                    it.copy(
-                        recording = RecordingState.IDLE,
-                        message =
-                            when (event.reason) {
-                                CameraEvent.Reason.CAMERA -> R.string.err_camera
-                                CameraEvent.Reason.PHOTO -> R.string.err_photo
-                                CameraEvent.Reason.VIDEO -> R.string.err_video
-                            },
-                    )
-                }
-            }
+            is CameraEvent.Failed -> onFailure(event.reason)
         }
     }
 
+    private fun onFailure(reason: CameraEvent.Reason) {
+        pendingShot?.complete(Unit)
+        mutableState.update {
+            it.copy(
+                recording = RecordingState.IDLE,
+                message =
+                    when (reason) {
+                        CameraEvent.Reason.CAMERA -> R.string.err_camera
+                        CameraEvent.Reason.PHOTO -> R.string.err_photo
+                        CameraEvent.Reason.VIDEO -> R.string.err_video
+                    },
+            )
+        }
+    }
+
+    /** Keeps the previous thumbnail when a file (such as a DNG) cannot produce one. */
     private fun onMediaSaved(uri: Uri) {
-        mutableState.update { it.copy(lastMedia = uri) }
         viewModelScope.launch {
             val thumb = withContext(Dispatchers.IO) { loadThumbnail(uri) }
-            mutableState.update { it.copy(thumbnail = thumb) }
+            if (thumb != null) mutableState.update { it.copy(lastMedia = uri, thumbnail = thumb) }
         }
     }
 
@@ -224,5 +312,8 @@ class CameraViewModel(
     private companion object {
         const val ONE_SECOND_MS = 1000L
         const val THUMB_PX = 160
+        const val MAX_BURST = 30
+        const val SHOT_TIMEOUT_MS = 8000L
+        const val ZOOM_STEP = 1.08f
     }
 }
