@@ -95,7 +95,7 @@ fun CameraScreen(vm: CameraViewModel) {
     }
 
     if (state.showSettings) {
-        SettingsDialog(state.prefs, state.caps.ultraHdr, vm::updatePrefs) { vm.showSettings(false) }
+        SettingsScreen(state.prefs, state.caps, vm::updatePrefs) { vm.showSettings(false) }
     }
 }
 
@@ -130,10 +130,16 @@ private fun Viewfinder(
                 .width(width)
                 .height(width / ratio)
                 .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        focusTap = offset
-                        vm.focusAt(offset.x, offset.y)
-                    }
+                    detectTapGestures(
+                        onTap = { offset ->
+                            focusTap = offset
+                            vm.onViewfinderTap(offset.x, offset.y)
+                        },
+                        onLongPress = { offset ->
+                            focusTap = offset
+                            vm.onViewfinderLongPress(offset.x, offset.y)
+                        },
+                    )
                 }.pointerInput(Unit) {
                     detectTransformGestures { _, _, zoom, _ -> if (zoom != 1f) vm.setZoom(currentZoom * zoom) }
                 },

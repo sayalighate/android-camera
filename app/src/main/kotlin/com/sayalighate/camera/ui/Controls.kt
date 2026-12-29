@@ -4,13 +4,17 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -27,14 +31,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sayalighate.camera.CameraUiState
 import com.sayalighate.camera.CameraViewModel
 import com.sayalighate.camera.R
 import com.sayalighate.camera.RecordingState
 import com.sayalighate.camera.model.CaptureMode
+import com.sayalighate.camera.model.PhotoFormat
+import com.sayalighate.camera.model.Presets
 import com.sayalighate.camera.model.TimerSetting
 import java.util.Locale
 
@@ -67,8 +75,14 @@ fun TopBar(
                 state.settings.timer != TimerSetting.OFF,
                 vm::cycleTimer,
             )
+            if (state.settings.mode != CaptureMode.VIDEO) {
+                val format = state.prefs.photoFormat.takeIf { it in state.caps.outputFormats } ?: PhotoFormat.JPEG
+                ChipButton(stringResource(format.badge()), format != PhotoFormat.JPEG, { vm.showSettings(true) })
+            }
+            if (state.settings.anyLock) ChipButton(stringResource(R.string.lock_active), true, vm::unlockAll)
         }
         Box(Modifier.weight(1f))
+        if (state.burstCount > 0) Readout(stringResource(R.string.burst_count, state.burstCount))
         IconButton({ vm.showSettings(true) }) {
             Icon(Icons.Default.Settings, stringResource(R.string.cd_settings), tint = Color.White)
         }
@@ -83,16 +97,12 @@ fun BottomBar(
 ) {
     val recording = state.recording != RecordingState.IDLE
     Column(Modifier.fillMaxWidth()) {
-        ProPanel(state, vm)
-        val presets =
-            com.sayalighate.camera.model.Presets
-                .forMode(state.settings.mode)
+        if (!recording) ProPanel(state, vm)
+        val presets = Presets.forMode(state.settings.mode)
         if (presets.isNotEmpty() && !recording) {
             LazyRow(
-                Modifier.padding(top = 8.dp),
-                contentPadding =
-                    androidx.compose.foundation.layout
-                        .PaddingValues(horizontal = 12.dp),
+                Modifier.padding(top = 10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(
@@ -111,15 +121,29 @@ private fun ModeSelector(
     onSelect: (CaptureMode) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
+        Modifier.fillMaxWidth().padding(top = 6.dp),
         horizontalArrangement = Arrangement.Center,
     ) {
         CaptureMode.entries.forEach { mode ->
-            Text(
-                text = stringResource(mode.label()),
-                color = if (mode == current) Amber else Color.White,
-                modifier = Modifier.clickable { onSelect(mode) }.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+            val selected = mode == current
+            Column(
+                Modifier.clickable { onSelect(mode) }.padding(horizontal = 18.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(mode.label()),
+                    color = if (selected) Amber else Color.White.copy(alpha = 0.75f),
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                )
+                Box(
+                    Modifier
+                        .padding(top = 4.dp)
+                        .width(18.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(if (selected) Amber else Color.Transparent),
+                )
+            }
         }
     }
 }
@@ -136,7 +160,7 @@ private fun ShutterRow(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Thumbnail(state, onOpenGallery)
-        ShutterButton(state, vm::onShutter)
+        ShutterButton(state, vm)
         if (state.recording == RecordingState.IDLE) {
             IconButton(vm::toggleLens, Modifier.size(48.dp).background(Chip, CircleShape)) {
                 Icon(Icons.Default.Refresh, stringResource(R.string.cd_switch_camera), tint = Color.White)
@@ -174,10 +198,11 @@ private fun Thumbnail(
     }
 }
 
+/** Tap takes a photo or toggles recording. Holding takes a burst when enabled. */
 @Composable
 private fun ShutterButton(
     state: CameraUiState,
-    onClick: () -> Unit,
+    vm: CameraViewModel,
 ) {
     val video = state.settings.mode == CaptureMode.VIDEO
     val recording = state.recording != RecordingState.IDLE
@@ -186,7 +211,16 @@ private fun ShutterButton(
             .size(76.dp)
             .border(4.dp, Color.White, CircleShape)
             .padding(6.dp)
-            .clickable(onClick = onClick),
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        tryAwaitRelease()
+                        vm.stopBurst()
+                    },
+                    onLongPress = { vm.startBurst() },
+                    onTap = { vm.onShutter() },
+                )
+            },
         contentAlignment = Alignment.Center,
     ) {
         val fill = if (video) RecRed else Color.White
