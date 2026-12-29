@@ -48,6 +48,6 @@ class CameraReportTest {
         assertTrue(text.contains("Exposure compensation: -3.0 to +3.0 EV"))
         assertTrue(text.contains("Extensions: HDR, NIGHT"))
         assertTrue(text.contains("Photo formats: JPEG, RAW"))
-        assertTrue(text.contains("High-quality processing: noise reduction, edge"))
+        assertTrue(text.contains("High-quality processing: edge, noise reduction"))
     }
 }
