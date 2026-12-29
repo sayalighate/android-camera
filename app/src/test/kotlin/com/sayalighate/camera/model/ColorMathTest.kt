@@ -35,6 +35,6 @@ class ColorMathTest {
     fun srgbEncodeMatchesKnownValues() {
         assertEquals(0f, ColorMath.srgbEncode(0f), 0f)
         assertEquals(1f, ColorMath.srgbEncode(1f), 0.0001f)
-        assertEquals(0.4663f, ColorMath.srgbEncode(0.18f), 0.001f)
+        assertEquals(0.4614f, ColorMath.srgbEncode(0.18f), 0.001f)
     }
 }
